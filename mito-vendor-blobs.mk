@@ -1,20 +1,24 @@
-# Vendor blobs for MITO T10 (MT6582, Android 4.4.2 stock)
+# Vendor blobs for MITO T10 (MT6582, non-Treble — everything lands in /system)
 #
-# Extracted from the device's own stock firmware:
-#   gaoke_MITOT10_MR1018H6CW1_VX_4.4.2_DDR3.1024MB.2x16BIT_20141118/system.img
-#   (sparse 0xed26ff3a -> unsparse -> ext4 -> 7z extract)
+# Two sources, deliberately mixed, and the split matters:
 #
-# Filenames below are what is actually present in that image, not guesses
-# copied from a peer device. This device is non-Treble, so everything lands
-# in /system.
+#   A. Device-specific blobs (camera, audio, radio, sensors, NVRAM, OMX)
+#      from THIS device's stock firmware:
+#        gaoke_MITOT10_MR1018H6CW1_VX_4.4.2_DDR3.1024MB.2x16BIT_20141118
+#      sparse 0xed26ff3a -> unsparse -> ext4 -> 7z extract.
 #
-# IMPORTANT — these are KitKat-era blobs. Stock 4.4.2 does not ship the Pie
-# naming: there is no lib/hw/audio.primary.mt6582.so (it is
-# audio.primary.default.so), no libui_ext.so, no libgui_ext.so, no
-# libgralloc_extra.so, and the GPU driver is libMali.so + libEGL_mali.so
-# rather than libGLES_mali.so. A Pie port also needs MTK display extensions
-# that simply are not in this firmware. Read README.md before assuming this
-# tree is enough for a working Pie ROM.
+#   B. Graphics stack (gralloc, hwcomposer, libMali, libui_ext, libgui_ext,
+#      libgralloc_extra) from a Marshmallow MT6582 build:
+#        LINEAGE OS-MM-R79(1-4-17)MT6582-3.4.67-FOR VIVO-Y15
+#
+# Why B is not from the Mito firmware: 4.4.2 does not ship libui_ext,
+# libgui_ext or libgralloc_extra at all. Those are the MTK shims that let an
+# old gralloc0 blob survive a newer framework, and Pie's SurfaceFlinger will
+# not bring up a display without them. The MM set is a coherent group that
+# shipped together in one working ROM on the same SoC and the same 3.4.67
+# kernel generation, which is exactly the firmware this port targets.
+#
+# All six graphics files were verified ELF32 / little-endian / EM_ARM.
 
 LOCAL_PATH := vendor/mito/MITOT10
 
@@ -23,10 +27,10 @@ PLIB := $(LOCAL_PATH)/proprietary/lib
 # ---------------------------------------------------------------------------
 # Hardware HAL modules.
 #
-# The audio module is renamed on the way in: KitKat's
+# The audio module is renamed on the way in: the stock 4.4.2
 # audio.primary.default.so becomes Pie's audio.primary.mt6582.so so the
 # standard lookup finds it. It is still a 4.4.2 binary and may not talk to a
-# Pie audioflinger.
+# Pie audioflinger — audio is the least likely subsystem to work unmodified.
 # ---------------------------------------------------------------------------
 PRODUCT_COPY_FILES += \
     $(PLIB)/hw/gralloc.mt6582.so:system/lib/hw/gralloc.mt6582.so \
@@ -46,7 +50,17 @@ PRODUCT_COPY_FILES += \
     $(PLIB)/hw/libaudio.usb.default.so:system/lib/hw/libaudio.usb.default.so
 
 # ---------------------------------------------------------------------------
-# EGL / GPU. Stock ships libMali.so plus libEGL_mali, libGLESv1_CM_mali and
+# MTK display extensions. Without these, SurfaceFlinger dies on a non-Treble
+# MT6582 device and the symptom is a black screen after the boot logo — with
+# no obvious error in logcat unless you know to look for gralloc failures.
+# ---------------------------------------------------------------------------
+PRODUCT_COPY_FILES += \
+    $(PLIB)/libui_ext.so:system/lib/libui_ext.so \
+    $(PLIB)/libgui_ext.so:system/lib/libgui_ext.so \
+    $(PLIB)/libgralloc_extra.so:system/lib/libgralloc_extra.so
+
+# ---------------------------------------------------------------------------
+# EGL / GPU. libMali.so plus libEGL_mali, libGLESv1_CM_mali and
 # libGLESv2_mali; egl.cfg already selects "0 1 mali".
 # ---------------------------------------------------------------------------
 PRODUCT_COPY_FILES += \
@@ -61,8 +75,8 @@ PRODUCT_COPY_FILES += \
 # Everything else in lib/.
 #
 # find-copy-subdir-files with *.so only matches the top level of lib/, so the
-# hw/ and egl/ files above are not duplicated here. Copying the same file to
-# the same destination twice makes the build fail with
+# hw/ and egl/ files above are not duplicated here. Copying one file to the
+# same destination twice makes the build fail with
 # "overriding commands for target".
 # ---------------------------------------------------------------------------
 PRODUCT_COPY_FILES += $(call find-copy-subdir-files,*.so,$(PLIB),system/lib)
