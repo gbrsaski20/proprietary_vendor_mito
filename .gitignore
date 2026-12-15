@@ -1,3 +1,8 @@
-proprietary/**
-!proprietary/.gitkeep
+# Previously this ignored proprietary/** so no blobs were committed.
+# The blobs are now extracted from the user's own stock firmware and ARE
+# committed, because an AI build session cannot obtain them otherwise.
+#
+# Keep build artifacts and images out.
 *.img
+*.zip
+out/
